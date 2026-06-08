@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Actividad de Diagnóstico — Ingeniería de Software II · UPDS 2026</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: { extend: {
+    colors: { ios: { blue:'#007AFF', green:'#34C759', red:'#FF3B30', orange:'#FF9500',
+                     purple:'#AF52DE', teal:'#5AC8FA', bg:'#F2F2F7', sep:'#E5E5EA', second:'#6C6C70' } },
+    fontFamily: { sans:['-apple-system','BlinkMacSystemFont','Segoe UI','system-ui','sans-serif'] }
+  }}
+}
+</script>
+<style>
+*{-webkit-tap-highlight-color:transparent}
+body{-webkit-font-smoothing:antialiased;background:#F2F2F7}
+.card{background:#fff;border-radius:18px;box-shadow:0 2px 8px rgba(0,0,0,.07),0 0 1px rgba(0,0,0,.06)}
+.opt{border:2px solid #E5E5EA;border-radius:13px;transition:all .16s ease;cursor:pointer;user-select:none}
+.opt:hover{border-color:#C6C6C8;background:#FAFAFA}
+.opt.sel{border-color:#007AFF;background:#EBF5FF}
+.opt.ok{border-color:#34C759!important;background:#E8F8EE!important}
+.opt.fail{border-color:#FF3B30!important;background:#FFF0EE!important}
+.opt.missed{border-color:#FF9500!important;background:#FFF5E6!important}
+.opt:active{transform:scale(.98)}
+.tf{border:2px solid #E5E5EA;border-radius:13px;cursor:pointer;transition:all .16s ease;user-select:none;padding:12px;text-align:center;font-weight:600}
+.tf.sel-true{border-color:#34C759;background:#E8F8EE;color:#1A7A34}
+.tf.sel-false{border-color:#FF3B30;background:#FFF0EE;color:#C0392B}
+.tf.ok{border-color:#34C759;background:#E8F8EE}
+.tf.fail{border-color:#FF3B30;background:#FFF0EE}
+.tf:active{transform:scale(.98)}
+.chip{cursor:pointer;user-select:none;border:2px solid #007AFF;color:#007AFF;background:#EBF5FF;border-radius:10px;padding:5px 14px;font-weight:600;font-size:.875rem;transition:all .15s ease;display:inline-block}
+.chip:hover{background:#D6EBFF}
+.chip.active{background:#007AFF;color:#fff;transform:scale(1.05);box-shadow:0 4px 12px rgba(0,122,255,.3)}
+.chip.used{opacity:.3;pointer-events:none}
+.blank{display:inline-flex;align-items:center;justify-content:center;min-width:148px;height:36px;border:2px dashed #C6C6C8;border-radius:10px;background:#F9F9FB;color:#6C6C70;font-size:.875rem;font-weight:600;cursor:pointer;vertical-align:middle;margin:0 3px;transition:all .15s ease}
+.blank:hover{border-color:#007AFF;background:#EBF5FF;color:#007AFF}
+.blank.ready{border-color:#007AFF;background:#EBF5FF;color:#0055CC;border-style:solid}
+.blank.ok{border-color:#34C759;background:#E8F8EE;color:#1A7A34;border-style:solid}
+.blank.fail{border-color:#FF3B30;background:#FFF0EE;color:#C0392B;border-style:solid}
+.stab{border-radius:10px;padding:7px 14px;font-size:.78rem;font-weight:600;cursor:pointer;transition:all .15s ease;border:2px solid transparent;white-space:nowrap}
+.stab.active{color:#fff}
+.progress-track{background:#E5E5EA;border-radius:99px;height:6px}
+.progress-fill{background:#007AFF;border-radius:99px;height:6px;transition:width .5s cubic-bezier(.34,1.56,.64,1)}
+.section-in{animation:sIn .3s ease}
+@keyframes sIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.score-ring{animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+.cb-box{width:20px;height:20px;border:2px solid #C6C6C8;border-radius:5px;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all .15s ease}
+.cb-box.checked{background:#007AFF;border-color:#007AFF}
+.cb-box.ok-check{background:#34C759;border-color:#34C759}
+.cb-box.fail-check{background:#FF3B30;border-color:#FF3B30}
+.cb-box.missed-check{background:#FF9500;border-color:#FF9500}
+input[type=text],input[type=email],input[type=number]{outline:none;transition:border-color .15s ease}
+input[type=text]:focus,input[type=email]:focus,input[type=number]:focus{border-color:#007AFF}
+.insights-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.insight-card{border-radius:10px;padding:12px;font-size:.85rem;line-height:1.5;border-left:4px solid;background:#f9f9fb}
+.insight-card.high{border-left-color:#FF3B30;background:#FFF0EE}
+.insight-card.high .ic-title{color:#C0392B;font-weight:700}
+.insight-card.high .ic-text{color:#6D2826;font-size:.8rem}
+.insight-card.medium{border-left-color:#FF9500;background:#FFF5E6}
+.insight-card.medium .ic-title{color:#C67000;font-weight:700}
+.insight-card.medium .ic-text{color:#6B3F00;font-size:.8rem}
+.insight-card.low{border-left-color:#34C759;background:#E8F8EE}
+.insight-card.low .ic-title{color:#1A7A34;font-weight:700}
+.insight-card.low .ic-text{color:#0D5722;font-size:.8rem}
+@media print{
+  body{background:#fff!important}
+  #app-shell,#intake-screen,#results-overlay,header,.sticky,.fixed,#bottom-nav{display:none!important}
+  #print-report{display:block!important}
+  .pr-section{page-break-before:auto}
+  .pr-q{page-break-inside:avoid;border:1px solid #e5e5ea;border-radius:10px;padding:12px;margin-bottom:10px}
+  .pr-opt{padding:5px 10px;border-radius:6px;margin-bottom:4px;font-size:.85rem}
+  .pr-ok{background:#E8F8EE;color:#1A7A34}
+  .pr-fail{background:#FFF0EE;color:#C0392B}
+  .pr-missed{background:#FFF5E6;color:#c07000}
+  .pr-neutral{color:#555}
+  .pr-just{background:#F5F5F5;border-radius:8px;padding:8px;font-size:.82rem;color:#444;margin-top:8px}
+}
+#print-report{display:none}
+</style>
+</head>
+<body class="min-h-screen">
+
+<!-- INTAKE SCREEN -->
+<div id="intake-screen" class="min-h-screen flex items-start justify-center py-10 px-4">
+  <div style="max-width:540px;width:100%">
+    <div class="text-center mb-6">
+      <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-ios-blue mb-3 shadow-lg shadow-blue-200">
+        <span class="text-3xl">💻</span>
+      </div>
+      <h1 class="text-2xl font-bold text-gray-900">Actividad de Diagnóstico</h1>
+      <p class="text-ios-second text-sm mt-1">Ingeniería de Software II · 9no Semestre · UPDS 2026</p>
+    </div>
+
+    <div class="card p-5 mb-4">
+      <div class="grid grid-cols-3 gap-3 text-center">
+        <div class="bg-blue-50 rounded-xl p-3">
+          <p class="text-xl font-bold text-ios-blue">30</p>
+          <p class="text-xs text-ios-second mt-0.5">preguntas</p>
+        </div>
+        <div class="bg-orange-50 rounded-xl p-3">
+          <p class="text-xl font-bold text-orange-500">60</p>
+          <p class="text-xs text-ios-second mt-0.5">minutos</p>
+        </div>
+        <div class="bg-green-50 rounded-xl p-3">
+          <p class="text-xl font-bold text-ios-green">6</p>
+          <p class="text-xs text-ios-second mt-0.5">secciones</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p-5 mb-4">
+      <div class="flex items-start gap-3">
+        <span class="text-2xl flex-shrink-0">🏢</span>
+        <div>
+          <p class="font-bold text-gray-800 text-sm mb-1">Caso Integrador: Comercializadora Santa Cruz S.R.L.</p>
+          <p class="text-xs text-gray-600 leading-relaxed">Sistema web de gestión comercial con problemas de calidad, planificación y configuración. Las preguntas evalúan tu capacidad de aplicar Ingeniería de Software avanzada para diagnosticar y proponer soluciones reales.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p-5 mb-4">
+      <h2 class="font-bold text-gray-800 mb-4">Datos del estudiante</h2>
+      <div class="space-y-3">
+        <div>
+          <label class="text-xs font-semibold text-ios-second uppercase tracking-wide block mb-1">Nombre completo *</label>
+          <input id="inp-nombre" type="text" placeholder="Ej. Ana Sofía Torres Vidal"
+            class="w-full border-2 border-ios-sep rounded-xl px-4 py-3 text-sm text-gray-800"
+            oninput="checkIntake()" onchange="checkIntake()"/>
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-ios-second uppercase tracking-wide block mb-1">Código de estudiante *</label>
+          <input id="inp-codigo" type="text" placeholder="Ej. 2023-SIS-0042"
+            class="w-full border-2 border-ios-sep rounded-xl px-4 py-3 text-sm text-gray-800"
+            oninput="checkIntake()" onchange="checkIntake()"/>
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-ios-second uppercase tracking-wide block mb-1">Correo institucional *</label>
+          <input id="inp-email" type="email" placeholder="codigo@upds.edu.bo"
+            class="w-full border-2 border-ios-sep rounded-xl px-4 py-3 text-sm text-gray-800"
+            oninput="checkIntake()" onchange="checkIntake()"/>
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-ios-second uppercase tracking-wide block mb-1">Fecha y hora de inicio *</label>
+          <input id="inp-fecha" type="datetime-local"
+            class="w-full border-2 border-ios-sep rounded-xl px-4 py-3 text-sm text-gray-800 bg-white cursor-text"
+            oninput="checkIntake()" onchange="checkIntake()"/>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p-5 mb-5">
+      <h2 class="font-bold text-gray-800 mb-3">Declaración de Integridad Académica</h2>
+      <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-4 text-xs text-blue-800 leading-relaxed">
+        <p class="font-bold mb-1">Propósito Educativo</p>
+        <p>Esta es una <strong>Actividad de Diagnóstico</strong> diseñada para evaluar tu nivel de conocimientos en Ingeniería de Software II. Los resultados se utilizarán para personalizar la enseñanza y ofrecerte apoyo donde lo necesites. <strong>Tu honestidad es fundamental.</strong></p>
+      </div>
+      <label class="flex items-start gap-3 cursor-pointer group">
+        <input id="inp-consent" type="checkbox" onchange="toggleConsent(this.checked)"
+          class="mt-0.5 w-5 h-5 flex-shrink-0 cursor-pointer"
+          style="accent-color:#007AFF"/>
+        <p class="text-sm text-gray-700 leading-relaxed">
+          Declaro bajo mi honor que las respuestas que proporcione son <strong>completamente propias</strong>, basadas exclusivamente en mis conocimientos actuales.
+        </p>
+      </label>
+    </div>
+
+    <button id="btn-start" type="button" disabled onclick="startExam()"
+      class="w-full py-4 rounded-2xl font-bold text-base bg-gray-200 text-gray-400 transition-all cursor-not-allowed">
+      Completar todos los campos para continuar
+    </button>
+    <p class="text-center text-xs text-ios-second mt-4 pb-6">
+      M.Sc. Jimmy Nataniel Requena Llorentty · Ingeniería de Software II · UPDS 2026
+    </p>
+  </div>
+</div>
+
+<!-- EXAM SHELL -->
+<div id="app-shell" style="display:none">
+  <header class="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-ios-sep">
+    <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex-1 min-w-0">
+        <p class="text-xs text-ios-second font-medium" id="hd-student">—</p>
+        <h1 class="text-sm font-bold text-gray-900 truncate">Diagnostico - Ingeniería de Software II</h1>
+      </div>
+      <div class="text-right shrink-0">
+        <p class="text-xs text-ios-second">Tiempo</p>
+        <p id="timer" class="text-lg font-bold text-gray-800 tabular-nums">60:00</p>
+      </div>
+    </div>
+    <div class="max-w-2xl mx-auto px-4 pb-3">
+      <div class="flex justify-between text-xs text-ios-second mb-1">
+        <span id="prog-label">Seccion 1 de 6</span>
+        <span id="prog-pct">0 / 30</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="progress-bar" style="width:0%"></div></div>
+    </div>
+  </header>
+
+  <div class="sticky top-[92px] z-40 bg-ios-bg/95 backdrop-blur-sm py-2 border-b border-ios-sep">
+    <div class="max-w-2xl mx-auto px-3 flex gap-2 overflow-x-auto pb-0.5" style="scrollbar-width:none">
+      <button class="stab" id="tab-0" onclick="goSection(0)">— 1</button>
+      <button class="stab" id="tab-1" onclick="goSection(1)">— 2</button>
+      <button class="stab" id="tab-2" onclick="goSection(2)">— 3</button>
+      <button class="stab" id="tab-3" onclick="goSection(3)">— 4</button>
+      <button class="stab" id="tab-4" onclick="goSection(4)">— 5</button>
+      <button class="stab" id="tab-5" onclick="goSection(5)">— 6</button>
+    </div>
+  </div>
+
+  <main class="max-w-2xl mx-auto px-4 py-5 pb-32" id="main-content"></main>
+
+  <div id="bottom-nav" class="fixed bottom-0 inset-x-0 bg-white/90 backdrop-blur-md border-t border-ios-sep z-50">
+    <div class="max-w-2xl mx-auto px-4 py-3 flex gap-3">
+      <button id="btn-prev" onclick="prevSection()" class="flex-1 py-3 rounded-2xl font-semibold text-sm border-2 border-ios-sep text-ios-second hover:bg-gray-50 transition-all">← Anterior</button>
+      <button id="btn-next" onclick="nextSection()" class="flex-1 py-3 rounded-2xl font-semibold text-sm bg-ios-blue text-white hover:bg-blue-600 transition-all active:scale-95 shadow-md shadow-blue-200">Siguiente →</button>
+      <button id="btn-submit" onclick="confirmSubmit()" style="display:none" class="flex-1 py-3 rounded-2xl font-semibold text-sm bg-ios-green text-white hover:bg-green-600 transition-all active:scale-95 shadow-md shadow-green-200">✓ Entregar</button>
+    </div>
+  </div>
+</div>
+
+<!-- RESULTS OVERLAY -->
+<div id="results-overlay" style="display:none" class="fixed inset-0 z-[100] bg-ios-bg overflow-y-auto">
+  <div class="max-w-2xl mx-auto px-4 py-8">
+
+    <div class="card p-7 text-center mb-4">
+      <p class="text-xs font-semibold tracking-widest text-ios-second uppercase mb-3">Resultado Final</p>
+      <div class="score-ring w-36 h-36 rounded-full mx-auto mb-4 flex flex-col items-center justify-center border-8" id="score-ring">
+        <span class="text-4xl font-bold" id="score-num">--</span>
+        <span class="text-sm text-ios-second">/30</span>
+      </div>
+      <p class="text-2xl font-bold mb-1" id="score-label">--</p>
+      <p class="text-ios-second text-sm mb-3" id="score-sub">--</p>
+      <div class="bg-gray-50 rounded-xl p-3 grid grid-cols-3 gap-2 text-sm">
+        <div><p class="text-xs text-ios-second">Estudiante</p><p class="font-semibold text-gray-800 truncate" id="res-nombre">--</p></div>
+        <div><p class="text-xs text-ios-second">Codigo</p><p class="font-semibold text-gray-800" id="res-codigo">--</p></div>
+        <div><p class="text-xs text-ios-second">Calificacion</p><p class="font-semibold" id="res-grade">--</p></div>
+      </div>
+    </div>
+
+    <div class="card p-5 mb-4">
+      <h2 class="font-bold text-gray-800 mb-3">Resultado por seccion</h2>
+      <div id="breakdown" class="space-y-3"></div>
+    </div>
+
+    <div class="card p-5 mb-4">
+      <h2 class="font-bold text-gray-800 mb-3">Analisis de Tendencias para Enfoque Personalizado</h2>
+      <p class="text-xs text-ios-second mb-4">Basado en tus respuestas, aqui estan las areas donde nos enfocaremos para tu aprendizaje:</p>
+      <div id="insights-container" class="insights-grid"></div>
+      <div class="mt-4 p-3 bg-blue-50 rounded-lg text-xs text-blue-700">
+        <p class="font-semibold mb-1">Proximas acciones:</p>
+        <p>Tu profesor utilizara este analisis para personalizar las clases de Ingenieria de Software II y proporcionar recursos especificos en los temas que necesitas reforzar.</p>
+      </div>
+    </div>
+
+    <button onclick="downloadPDF()" class="w-full py-4 rounded-2xl bg-ios-blue text-white font-bold text-sm mb-4 hover:bg-blue-600 transition-all active:scale-95 shadow-md shadow-blue-200">
+      Descargar retroalimentacion PDF
+    </button>
+
+    <div class="card p-5 border-2 border-green-300 bg-green-50 mb-4">
+      <div class="flex gap-3 items-start">
+        <span class="text-2xl flex-shrink-0">✓</span>
+        <div>
+          <p class="font-bold text-green-800 text-sm mb-2">!Diagnostico completado!</p>
+          <p class="text-xs text-green-700 leading-relaxed">
+            Tu actividad de diagnostico se ha registrado correctamente. Los resultados ayudaran a personalizar tu experiencia de aprendizaje en Ingenieria de Software II.
+          </p>
+          <p class="text-xs text-green-600 font-semibold mt-2">
+            Descarga tu retroalimentacion como referencia para el semestre.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <p class="text-center text-xs text-ios-second pb-4">
+      M.Sc. Jimmy Nataniel Requena Llorentty · Ingeniería de Software II · UPDS 2026
+    </p>
+  </div>
+</div>
+
+<script>
+const SECTIONS = [
+{ id:0, title:'Ingeniería de Software Avanzada', icon:'💻', color:'blue', type:'multiple',
+  desc:'Reutilización · Refactorización · Frameworks · Integración Continua · Componentes',
+  questions:[
+    { text:'¿Qué es la reutilización de software y cuál es su principal beneficio en el contexto del sistema Santa Cruz?', opts:['Copiar código de internet sin modificaciones para terminar el proyecto más rápido','Aprovechar componentes, librerías y frameworks ya probados para reducir tiempo de desarrollo y mejorar la calidad','Repetir el mismo bloque de código en todos los módulos para evitar importar librerías externas'], correct:1, just:'La reutilización implica aprovechar componentes existentes y probados (librerías, frameworks, patrones de diseño). Reduce tiempo, mejora calidad y disminuye errores. El código duplicado en módulos de Santa Cruz es el antipatrón contrario: incrementa el esfuerzo de mantenimiento.' },
+    { text:'¿Qué es la refactorización de código y por qué es necesaria en el sistema Santa Cruz?', opts:['Modificar la funcionalidad del software para agregar nuevas características solicitadas por el cliente','Reestructurar el código interno sin cambiar su comportamiento externo, para mejorar legibilidad y mantenibilidad','Volver a escribir todo el sistema desde cero utilizando una tecnología más moderna'], correct:1, just:'La refactorización mejora la estructura interna sin alterar el comportamiento observable. Elimina deuda técnica: código duplicado, métodos muy largos, alto acoplamiento. En Santa Cruz, el código duplicado y el acoplamiento que causa fallos en cascada son candidatos directos a refactorizar.' },
+    { text:'¿Cuál es la señal más clara de alto acoplamiento en el sistema Santa Cruz que indica necesidad de refactorización?', opts:['El sistema tarda mucho tiempo en compilar antes de ejecutarse','Los cambios en un módulo generan fallos en otros módulos que anteriormente funcionaban correctamente','El equipo no tiene acceso a herramientas de desarrollo modernas'], correct:1, just:'Cuando cambios en un lugar rompen funcionalidades en otro lugar, indica alto acoplamiento y baja cohesión. Es un "code smell" clásico (síntoma de mal diseño). La solución es refactorizar aplicando principios SOLID y separación de responsabilidades.' },
+    { text:'¿Qué es la integración continua (CI) y cómo habría beneficiado al proyecto Santa Cruz?', opts:['Reunirse diariamente todo el equipo para revisar el código y aprobar cambios de manera manual','Práctica de integrar código frecuentemente en un repositorio compartido, ejecutando pruebas automáticas con cada cambio','Entregar el sistema completo al cliente únicamente cuando esté 100% terminado y aprobado'], correct:1, just:'CI automatiza la integración y validación del código. Cada commit dispara builds y pruebas automáticas, detectando errores temprano. Herramientas: GitHub Actions, Jenkins, GitLab CI. Implementar CI en Santa Cruz habría detectado los errores de cálculo antes de llegar a producción.' },
+    { text:'¿Qué ventaja principal ofrece el uso de frameworks establecidos en el desarrollo del sistema Santa Cruz?', opts:['Garantiza que el sistema nunca tendrá errores en producción porque el framework fue probado por miles de proyectos','Elimina completamente la necesidad de realizar pruebas propias porque los componentes del framework ya están verificados','Provee estructura, componentes probados y convenciones que aceleran el desarrollo y reducen el código propio a mantener'], correct:2, just:'Los frameworks (Spring, Django, Laravel, etc.) proveen arquitectura, seguridad, acceso a datos y routing ya probados. Reducen código propio, errores y mantenimiento. No eliminan errores del código de negocio personalizado, pero reducen significativamente la superficie de error.' }
+  ]
+},
+
+{ id:1, title:'Gestión de Proyectos de Software', icon:'📋', color:'purple', type:'multiselect',
+  desc:'Planificación · Scrum · Kanban · WBS · Roles · Alcance — selecciona TODAS las correctas',
+  questions:[
+    { text:'¿Cuáles son síntomas claros de deficiente gestión de proyectos en el caso Santa Cruz? Selecciona todos.', opts:['No existe planificación formal ni documentación de requerimientos del sistema','Retrasos constantes que provocaron pérdidas económicas y desconfianza del cliente','El equipo usa computadoras portátiles en lugar de computadoras de escritorio','No se definieron roles ni responsabilidades claras en el equipo de desarrollo'], correct:[0,1,3], just:'La falta de planificación, documentación, roles definidos y los retrasos son indicadores clásicos de gestión deficiente. El hardware del equipo no es un factor de gestión. Estos síntomas son exactamente los descritos en el enunciado del caso Santa Cruz.' },
+    { text:'¿Cuáles elementos debe incluir un Plan de Gestión del Proyecto de Software? Selecciona todos.', opts:['Alcance definido: qué incluye y qué no incluye el sistema a desarrollar','Cronograma con hitos, actividades y fechas de entrega comprometidas','Presupuesto, estimación de recursos humanos y materiales necesarios','Lista de las tecnologías preferidas personalmente por cada miembro del equipo'], correct:[0,1,2], just:'Un plan de proyecto incluye: alcance, cronograma, recursos y costos, calidad, riesgos, comunicación y stakeholders. Define QUÉ, CUÁNDO, QUIÉN y CUÁNTO. La preferencia personal de tecnologías no es un elemento del plan formal.' },
+    { text:'¿Cuáles son características del marco de trabajo Scrum? Selecciona todas las correctas.', opts:['Sprints de duración fija (1-4 semanas) con entregables incrementales al final de cada uno','Daily Stand-up: reunión diaria de máximo 15 minutos para sincronizar al equipo','Roles definidos: Product Owner, Scrum Master y Development Team','Requiere que todos los requerimientos estén completamente especificados antes del primer sprint'], correct:[0,1,2], just:'Scrum usa sprints iterativos, daily stand-ups y roles específicos. NO requiere requerimientos completos al inicio — acepta el cambio y el refinamiento continuo del backlog. Esa flexibilidad es su ventaja sobre metodologías waterfall.' },
+    { text:'¿Cuáles actividades corresponden a la gestión del alcance del proyecto? Selecciona todas.', opts:['Definir y documentar requerimientos funcionales (qué hace) y no funcionales (rendimiento, seguridad)','Crear la Estructura de Desglose de Trabajo (WBS/EDT) para descomponer el trabajo','Controlar cambios al alcance mediante proceso formal de solicitud de cambio (change request)','Decidir el nombre comercial y el logo de la aplicación desarrollada'], correct:[0,1,2], just:'La gestión del alcance define QUÉ se construye: requerimientos, WBS para descomponer en entregables manejables, y control de cambios para evitar scope creep. Sin esto, cada cambio solicitado en Santa Cruz se implementaba sin evaluar impacto.' },
+    { text:'¿Cuáles son beneficios comprobados de metodologías ágiles frente a waterfall? Selecciona todos.', opts:['Entrega continua de valor: el cliente recibe funcionalidades usables al final de cada sprint','Mayor adaptabilidad a cambios en requerimientos durante el ciclo de vida del proyecto','Elimina completamente la necesidad de cualquier tipo de documentación en el proyecto','Retroalimentación temprana que reduce el riesgo de construir algo que no satisface las necesidades del negocio'], correct:[0,1,3], just:'Las metodologías ágiles favorecen entrega continua, adaptabilidad y feedback temprano. NO eliminan la documentación — la hacen liviana y relevante. "Just enough documentation" es el principio ágil: documentar lo necesario para mantener y trasladar conocimiento.' }
+  ]
+},
+
+{ id:2, title:'Gestión de Riesgos', icon:'⚠️', color:'orange', type:'truefalse',
+  desc:'Identificación · Matriz P×I · Mitigación · Contingencia · Monitoreo continuo',
+  questions:[
+    { text:'La gestión de riesgos solo debe realizarse al inicio del proyecto y no necesita actualizarse durante el desarrollo.', correct:false, just:'FALSO. Los riesgos cambian durante el proyecto: aparecen nuevos, la probabilidad de otros varía, algunos se materializan. La gestión de riesgos es un proceso continuo: identificar, analizar, planificar respuestas y monitorear. En Santa Cruz, los riesgos técnicos escalaron sin ser monitoreados.' },
+    { text:'Una matriz de probabilidad e impacto (P×I) permite priorizar riesgos para enfocar el esfuerzo de mitigación en los más críticos primero.', correct:true, just:'VERDADERO. La matriz P×I clasifica riesgos por probabilidad de ocurrencia e impacto en los objetivos del proyecto (costo, tiempo, alcance, calidad). Los riesgos alto×alto reciben atención prioritaria. Es herramienta fundamental del PMBOK para gestión cuantitativa de riesgos.' },
+    { text:'En el caso Santa Cruz, el riesgo de que los cambios rompan funcionalidades existentes era totalmente imprevisible y no podía identificarse con anticipación.', correct:false, just:'FALSO. La ausencia de pruebas de regresión y el alto acoplamiento del código son riesgos técnicos perfectamente identificables en etapas tempranas. Un análisis técnico habría detectado: falta de pruebas automatizadas, deuda técnica creciente y ausencia de estándares de codificación.' },
+    { text:'Un plan de contingencia es la respuesta predefinida que el equipo ejecuta cuando un riesgo identificado efectivamente se materializa.', correct:true, just:'VERDADERO. El plan de contingencia define QUÉ hacer SI el riesgo ocurre (respuesta reactiva). Diferente al plan de mitigación que reduce probabilidad/impacto ANTES de que ocurra (respuesta proactiva). Tener ambos planes reduce el tiempo de respuesta y limita el daño.' },
+    { text:'Identificar riesgos técnicos como código duplicado y ausencia de control de versiones es responsabilidad exclusiva del gerente del proyecto, no del equipo de desarrollo.', correct:false, just:'FALSO. La identificación de riesgos es responsabilidad compartida: el equipo técnico identifica riesgos técnicos (deuda técnica, complejidad, tecnología inadecuada), el gerente integra riesgos organizacionales y del cliente. La colaboración multidisciplinar produce identificaciones más completas.' }
+  ]
+},
+
+{ id:3, title:'Administración de la Calidad', icon:'✅', color:'green', type:'multiselect',
+  desc:'ISO 25010 · ISO 9001 · Métricas · QA vs QC · Estándares — selecciona TODAS las correctas',
+  questions:[
+    { text:'¿Cuáles son dimensiones de calidad del software según ISO 25010? Selecciona todas las correctas.', opts:['Funcionalidad: el software hace lo que los requerimientos especifican correctamente','Confiabilidad: el sistema opera sin fallos durante un período de tiempo determinado','Mantenibilidad: qué tan fácil es modificar, corregir y extender el software','El esquema de colores y la paleta visual del tema de la interfaz gráfica'], correct:[0,1,2], just:'ISO 25010 define: funcionalidad, confiabilidad, usabilidad, eficiencia, mantenibilidad, portabilidad, seguridad y compatibilidad. La paleta visual es una decisión de UX/diseño, no una característica de calidad del producto de software según este estándar internacional.' },
+    { text:'¿Cuáles son métricas de calidad directamente aplicables al sistema Santa Cruz? Selecciona todas.', opts:['Densidad de defectos: número de errores encontrados por cada 1000 líneas de código (KLOC)','Cobertura de pruebas: porcentaje del código fuente ejecutado por las pruebas automatizadas','Deuda técnica: costo estimado (en tiempo/dinero) para corregir los problemas de calidad acumulados','Número de horas que el equipo dedica al almuerzo diariamente'], correct:[0,1,2], just:'Las métricas de calidad cuantifican el estado del producto: densidad de defectos mide estabilidad, cobertura mide confianza en las pruebas, deuda técnica estima el esfuerzo de saneamiento. Estas tres aplican directamente a diagnosticar el estado del sistema Santa Cruz.' },
+    { text:'¿Cuáles actividades forman parte del Aseguramiento de Calidad (QA) del proceso? Selecciona todas.', opts:['Revisiones de código (code reviews) para detectar problemas antes de integrar al repositorio principal','Definición de estándares de codificación que todo el equipo debe cumplir consistentemente','Auditorías del proceso de desarrollo para verificar el cumplimiento de los estándares definidos','Entregar el sistema al cliente y esperar que él reporte los errores encontrados en producción'], correct:[0,1,2], just:'QA es proactivo: previene defectos mediante revisiones, estándares y auditorías de proceso. Esperar que el cliente reporte errores es la forma más costosa de encontrar defectos (el costo de corrección en producción es 10-100x mayor que en desarrollo).' },
+    { text:'¿Cuáles normas son relevantes para la calidad del sistema Santa Cruz? Selecciona todas.', opts:['ISO/IEC 25010: define características y subcaracterísticas de calidad del producto de software','ISO 9001: sistema de gestión de calidad organizacional, adaptable a procesos de desarrollo de software','IEEE 829: estándar para la documentación de planes y reportes de pruebas de software','ISO 14001: estándar de gestión ambiental y ecológica de organizaciones'], correct:[0,1,2], just:'ISO 25010 (calidad del producto), ISO 9001 (procesos de calidad organizacional) e IEEE 829 (documentación de pruebas) son directamente aplicables al desarrollo de software. ISO 14001 es para gestión ambiental y no aplica al contexto de desarrollo de sistemas.' },
+    { text:'¿Cuáles afirmaciones distinguen correctamente QA de QC? Selecciona todas las correctas.', opts:['QA (Quality Assurance) es preventivo: mejora procesos para evitar que surjan defectos','QC (Quality Control) es detectivo: encuentra defectos en el producto ya construido mediante pruebas','QA y QC son exactamente lo mismo, solo son nombres diferentes para la misma actividad','QA incluye definir estándares, revisiones de proceso y auditorías del ciclo de desarrollo'], correct:[0,1,3], just:'QA (preventivo) y QC (detectivo) son complementarios, NO sinónimos. QA asegura que los procesos produzcan calidad. QC verifica que el producto cumple los estándares. Santa Cruz no tenía ninguno de los dos, resultado: sistema con errores graves entregado a producción.' }
+  ]
+},
+
+{ id:4, title:'Estrategias de Prueba de Software', icon:'🧪', color:'teal', type:'dragdrop',
+  desc:'Pruebas unitarias · Integración · Regresión · Aceptación · Carga — completa los enunciados',
+  bankWords:['unitarias','integración','regresión','aceptación','carga'],
+  questions:[
+    { before:'Las pruebas que verifican módulos o funciones individuales de manera aislada se denominan pruebas', after:'. En Santa Cruz, probar de forma aislada el módulo de cálculo de inventario habría detectado los errores antes de la entrega al cliente.', correct:'unitarias', just:'Las pruebas unitarias verifican la unidad más pequeña de código (función, método, clase) de manera aislada. Son la base de la pirámide de pruebas: rápidas, baratas y automatizables. Dan retroalimentación inmediata al desarrollador sobre si su código funciona correctamente.' },
+    { before:'Cuando los cambios en el módulo de facturación de Santa Cruz rompen el módulo de inventario, la estrategia para detectar esto son las pruebas de', after:', que verifican que funcionalidades previamente correctas siguen operando después de modificaciones al código fuente.', correct:'regresión', just:'Las pruebas de regresión re-ejecutan casos de prueba anteriores para confirmar que cambios nuevos no rompieron funcionalidades existentes. Son críticas en sistemas con módulos interrelacionados como Santa Cruz. Automatizarlas es clave para un pipeline CI/CD eficiente.' },
+    { before:'Las pruebas que verifican que los módulos del sistema funcionan correctamente cuando se combinan entre sí se denominan pruebas de', after:'. Verifican interfaces, flujo de datos y contratos entre módulos como ventas → inventario → facturación en el sistema Santa Cruz.', correct:'integración', just:'Las pruebas de integración verifican la comunicación entre módulos: interfaces, parámetros y flujos de datos al combinar componentes. Detectan problemas de contrato entre módulos que las pruebas unitarias (aisladas) no pueden encontrar.' },
+    { before:'Antes de entregar el sistema definitivamente a Comercializadora Santa Cruz, el cliente valida que cumple sus necesidades operativas reales mediante pruebas de', after:', donde el usuario final verifica que el sistema resuelve sus necesidades de negocio concretas.', correct:'aceptación', just:'Las pruebas de aceptación (UAT - User Acceptance Testing) validan que el sistema cumple los requerimientos del negocio desde la perspectiva del usuario. Son la última barrera antes de la entrega en producción e involucran directamente a los usuarios finales.' },
+    { before:'Para verificar el comportamiento del sistema cuando múltiples empleados de Santa Cruz acceden simultáneamente durante el cierre de mes se realizan pruebas de', after:', que evalúan el rendimiento y la estabilidad bajo condiciones de uso concurrente elevado.', correct:'carga', just:'Las pruebas de carga (load testing) evalúan el comportamiento bajo el volumen esperado de usuarios concurrentes. Detectan cuellos de botella, límites de capacidad y degradación del servicio. Herramientas: Apache JMeter, k6, Gatling, Locust.' }
+  ]
+},
+
+{ id:5, title:'Administración de la Configuración', icon:'🔧', color:'blue', type:'multiple',
+  desc:'Control de versiones · Git · Branching · Gestión de cambios · CI/CD · Releases',
+  questions:[
+    { text:'¿Qué problema de administración de configuración describe el caso Santa Cruz?', opts:['El sistema fue desarrollado usando demasiados lenguajes de programación simultáneamente','Las versiones del software están almacenadas desorganizadamente, sin control de quién hizo qué cambio ni cuándo','El equipo es demasiado pequeño para necesitar un sistema de control de versiones formal'], correct:1, just:'El caso describe exactamente la ausencia de un Sistema de Control de Versiones (VCS): no se sabe qué cambios se realizaron, quién los hizo ni cuándo, y no se puede volver a versiones anteriores estables. Esto es independiente del tamaño del equipo — incluso proyectos individuales se benefician de Git.' },
+    { text:'¿Cuál es la función principal de Git como sistema de control de versiones distribuido?', opts:['Compilar automáticamente el código fuente cada vez que el desarrollador guarda un archivo','Registrar el historial completo de cambios del código, facilitar trabajo paralelo en ramas y fusionar cambios de forma controlada','Desplegar automáticamente la aplicación al servidor de producción con cada cambio realizado'], correct:1, just:'Git registra cada cambio (commit) con autor, fecha, descripción e identificador único. Permite ramas para desarrollo paralelo sin interferencia, merge/rebase para integrar cambios, y recuperar cualquier versión anterior. Es el estándar de la industria: más del 90% de los proyectos lo usan.' },
+    { text:'¿Cuál estrategia de branching es apropiada para organizar el desarrollo del sistema Santa Cruz?', opts:['Todo el equipo trabaja directamente sobre la rama main/master sin crear ramas adicionales','Usar ramas separadas para feature (funcionalidades), release (estabilización) y hotfix (correcciones urgentes en producción)','Crear una rama nueva para cada archivo modificado en el proyecto para máxima trazabilidad'], correct:1, just:'Git Flow y estrategias similares organizan el trabajo: main (producción estable), develop (integración), feature/* (nuevas funcionalidades), release/* (preparación de versión), hotfix/* (correcciones urgentes). Protege la versión en producción de código inestable en desarrollo.' },
+    { text:'¿Qué es un proceso formal de gestión de cambios (Change Management) en la administración de la configuración?', opts:['Cambiar directamente el código en producción cuando el cliente lo solicita, para responder con agilidad inmediata','Proceso que evalúa, aprueba y registra cada cambio solicitado, analizando su impacto técnico antes de implementarlo','Documentar los cambios realizados al finalizar el proyecto, cuando el equipo dispone de tiempo'], correct:1, just:'La gestión de cambios evita precisamente el problema de Santa Cruz: cambios sin analizar que rompen funcionalidades. Incluye: solicitud formal (RFC), análisis de impacto, aprobación, implementación controlada y verificación post-cambio. Es parte del plan de gestión de configuración.' },
+    { text:'¿Cómo beneficiaría implementar CI/CD (Integración Continua/Entrega Continua) al sistema Santa Cruz?', opts:['CI/CD es un nuevo lenguaje de programación que reemplaza a los frameworks actuales utilizados en el sistema','Cada cambio en el código dispara automáticamente: pruebas, análisis de calidad, construcción y despliegue controlado, detectando errores antes de producción','CI/CD es una reunión semanal del equipo para revisar manualmente todos los cambios realizados al sistema'], correct:1, just:'CI/CD automatiza el pipeline de entrega: código → build → pruebas → análisis estático → staging → producción. En Santa Cruz habría detectado errores tempranamente, reducido el riesgo de despliegues y acelerado la entrega. Herramientas: GitHub Actions, Jenkins, GitLab CI/CD, Azure DevOps.' }
+  ]
+}
+];
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function buildActiveSection(sec) {
+  const s = JSON.parse(JSON.stringify(sec));
+  s.questions = shuffle(s.questions);
+  if (s.type === 'multiple') {
+    s.questions = s.questions.map(q => {
+      const indexed = q.opts.map((opt, i) => ({ opt, i }));
+      const sh = shuffle(indexed);
+      const newCorrect = sh.findIndex(x => x.i === q.correct);
+      return { ...q, opts: sh.map(x => x.opt), correct: newCorrect };
+    });
+  } else if (s.type === 'multiselect') {
+    s.questions = s.questions.map(q => {
+      const indexed = q.opts.map((opt, i) => ({ opt, i }));
+      const sh = shuffle(indexed);
+      const correctSet = new Set(q.correct);
+      const newCorrect = sh.reduce((acc, x, ni) => { if (correctSet.has(x.i)) acc.push(ni); return acc; }, []);
+      return { ...q, opts: sh.map(x => x.opt), correct: newCorrect };
+    });
+  } else if (s.type === 'dragdrop') {
+    s.bankWords = shuffle(s.bankWords);
+  }
+  return s;
+}
+
+let ACTIVE_SECTIONS = [];
+
+const CLRS = {
+  blue:  {tab:'#007AFF', badge:'bg-blue-100 text-blue-700'},
+  purple:{tab:'#AF52DE', badge:'bg-purple-100 text-purple-700'},
+  green: {tab:'#34C759', badge:'bg-green-100 text-green-700'},
+  orange:{tab:'#FF9500', badge:'bg-orange-100 text-orange-700'},
+  teal:  {tab:'#5AC8FA', badge:'bg-cyan-100 text-cyan-700'},
+};
+
+let state = {
+  screen: 'intake',
+  student: null,
+  current: 0,
+  answers: null,
+  submitted: false,
+  seconds: 60*60,
+  timerInterval: null,
+  selectedChip: null,
+  consent: false,
+};
+
+function formatDateTimeLocal(date) {
+  const pad = n => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function formatDateTimeForDisplay(value) {
+  const date = value ? new Date(value) : new Date();
+  return date.toLocaleString('es-BO', {dateStyle:'full', timeStyle:'short'});
+}
+
+function checkIntake() {
+  const n = document.getElementById('inp-nombre').value.trim();
+  const c = document.getElementById('inp-codigo').value.trim();
+  const e = document.getElementById('inp-email').value.trim();
+  const f = document.getElementById('inp-fecha').value;
+  const consentInput = document.getElementById('inp-consent');
+  state.consent = consentInput ? consentInput.checked : state.consent;
+  const ok = n && c && e && f && state.consent;
+  const btn = document.getElementById('btn-start');
+  if (ok) {
+    btn.disabled = false;
+    btn.className = 'w-full py-4 rounded-2xl font-bold text-base bg-ios-blue text-white transition-all hover:bg-blue-600 active:scale-95 shadow-md shadow-blue-200 cursor-pointer';
+    btn.textContent = 'Comenzar Diagnóstico →';
+  } else {
+    btn.disabled = true;
+    btn.className = 'w-full py-4 rounded-2xl font-bold text-base bg-gray-200 text-gray-400 transition-all cursor-not-allowed';
+    btn.textContent = 'Completar todos los campos para continuar';
+  }
+}
+
+function toggleConsent(checked) {
+  state.consent = typeof checked === 'boolean' ? checked : !state.consent;
+  const input = document.getElementById('inp-consent');
+  if (input) input.checked = state.consent;
+  checkIntake();
+}
+
+function initializeIntakeScreen() {
+  document.getElementById('inp-fecha').value = formatDateTimeLocal(new Date());
+  checkIntake();
+}
+
+function startExam() {
+  const n = document.getElementById('inp-nombre').value.trim();
+  const c = document.getElementById('inp-codigo').value.trim();
+  const e = document.getElementById('inp-email').value.trim();
+  const f = document.getElementById('inp-fecha').value;
+  if (!n||!c||!e||!f||!state.consent) return;
+
+  state.student = { nombre:n, codigo:c, email:e, startTime: formatDateTimeForDisplay(f) };
+  ACTIVE_SECTIONS = shuffle(SECTIONS).map(buildActiveSection);
+  state.answers = ACTIVE_SECTIONS.map(sec => {
+    if (sec.type === 'multiselect') {
+      return Array(sec.questions.length).fill(null).map(() => []);
+    } else {
+      return Array(sec.questions.length).fill(null);
+    }
+  });
+
+  document.getElementById('hd-student').textContent = `${n} · ${c}`;
+  document.getElementById('intake-screen').style.display = 'none';
+  document.getElementById('app-shell').style.display = '';
+  startTimer();
+  render();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initializeIntakeScreen);
+} else {
+  initializeIntakeScreen();
+}
+
+function startTimer() {
+  state.timerInterval = setInterval(()=>{
+    state.seconds--;
+    const m = String(Math.floor(state.seconds/60)).padStart(2,'0');
+    const s = String(state.seconds%60).padStart(2,'0');
+    const el = document.getElementById('timer');
+    if (el) { el.textContent=`${m}:${s}`; if(state.seconds<=300) el.classList.add('text-ios-red','font-black'); }
+    if (state.seconds<=0){ clearInterval(state.timerInterval); confirmSubmit(true); }
+  },1000);
+}
+
+function countAnswered(){
+  let n=0;
+  ACTIVE_SECTIONS.forEach((sec,si)=>{
+    sec.questions.forEach((_,qi)=>{
+      const a=state.answers[si][qi];
+      if(sec.type==='multiselect') { if(a&&a.length>0) n++; }
+      else if(a!==null) n++;
+    });
+  });
+  return n;
+}
+
+function updateProgress(){
+  const ans=countAnswered();
+  document.getElementById('progress-bar').style.width=(ans/30*100)+'%';
+  document.getElementById('prog-pct').textContent=`${ans} / 30`;
+  document.getElementById('prog-label').textContent=`Seccion ${state.current+1} de 6`;
+}
+
+function updateTabs(){
+  ACTIVE_SECTIONS.forEach((sec,i)=>{
+    const tab=document.getElementById(`tab-${i}`);
+    if(!tab) return;
+    tab.textContent = `${sec.icon} ${sec.title.split(' ')[0]}`;
+    tab.className='stab';
+    if(i===state.current){
+      tab.classList.add('active');
+      tab.style.background=CLRS[sec.color].tab;
+      tab.style.borderColor=CLRS[sec.color].tab;
+    } else {
+      tab.style.background=''; tab.style.borderColor='';
+      const a=state.answers[i];
+      const done = sec.type==='multiselect' ? a.some(x=>x&&x.length>0) : a.some(x=>x!==null);
+      if(done) tab.classList.add('done');
+    }
+  });
+}
+
+function render(){ updateTabs(); updateProgress(); updateNavButtons(); renderSection(state.current); }
+
+function updateNavButtons(){
+  const prev=document.getElementById('btn-prev');
+  const next=document.getElementById('btn-next');
+  const sub=document.getElementById('btn-submit');
+  if(prev) prev.disabled=state.current===0;
+  if(next&&sub){
+    if(state.current===ACTIVE_SECTIONS.length-1){ next.style.display='none'; sub.style.display=''; }
+    else { next.style.display=''; sub.style.display='none'; }
+  }
+}
+
+function renderSection(idx){
+  const sec=ACTIVE_SECTIONS[idx];
+  const col=CLRS[sec.color];
+  const main=document.getElementById('main-content');
+  let h=`<div class="section-in"><div class="card p-5 mb-5"><div class="flex items-start gap-3"><span class="text-3xl">${sec.icon}</span><div><div class="flex items-center gap-2 mb-1 flex-wrap"><h2 class="text-xl font-bold text-gray-900">${sec.title}</h2><span class="text-xs px-2 py-0.5 rounded-full font-semibold ${col.badge}">${sec.type==='multiple'?'Opcion multiple (1 correcta)':sec.type==='multiselect'?'Seleccion multiple (2+ correctas)':sec.type==='truefalse'?'Verdadero / Falso':'Completar parrafos'}</span></div><p class="text-xs text-ios-second">${sec.desc}</p></div></div></div>`;
+  if(sec.type==='multiple') h+=renderMultiple(sec,idx,col);
+  else if(sec.type==='multiselect') h+=renderMultiSelect(sec,idx,col);
+  else if(sec.type==='truefalse') h+=renderTrueFalse(sec,idx,col);
+  else h+=renderDragDrop(sec,idx,col);
+  h+=`</div>`;
+  main.innerHTML=h;
+  window.scrollTo({top:0, behavior:'smooth'});
+  if(sec.type==='dragdrop') initDragDrop(idx);
+}
+
+function renderMultiple(sec,si,col){
+  let h='<div class="space-y-4">';
+  sec.questions.forEach((q,qi)=>{
+    const ans=state.answers[si][qi]; const sub=state.submitted;
+    h+=`<div class="card p-5"><div class="flex gap-3 mb-4"><span class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${col.badge}">${qi+1}</span><p class="text-gray-800 font-medium leading-snug text-sm">${q.text}</p></div><div class="space-y-2">`;
+    q.opts.forEach((opt,oi)=>{
+      let cls='opt p-3 flex items-start gap-3';
+      let circleStyle='width:20px;height:20px;border-radius:99px;border:2px solid #D1D5DB;flex-shrink:0;margin-top:2px';
+      let circleInner='';
+      if(!sub&&ans===oi){ cls+=' sel'; circleStyle='width:20px;height:20px;border-radius:99px;border:2px solid #007AFF;background:#007AFF;flex-shrink:0;margin-top:2px;display:flex;align-items:center;justify-content:center'; circleInner='<span style="width:8px;height:8px;background:#fff;border-radius:99px;display:block"></span>'; }
+      if(sub&&oi===q.correct){ cls+=' ok'; circleStyle='width:20px;height:20px;border-radius:99px;background:#34C759;flex-shrink:0;margin-top:2px;display:flex;align-items:center;justify-content:center'; circleInner='<span style="color:#fff;font-size:11px;font-weight:bold">✓</span>'; }
+      if(sub&&ans===oi&&oi!==q.correct){ cls+=' fail'; circleStyle='width:20px;height:20px;border-radius:99px;background:#FF3B30;flex-shrink:0;margin-top:2px;display:flex;align-items:center;justify-content:center'; circleInner='<span style="color:#fff;font-size:11px;font-weight:bold">✗</span>'; }
+      const icon=`<span class="opt-circle" style="${circleStyle}">${circleInner}</span>`;
+      h+=`<div class="${cls}" onclick="${sub?'':'selectSingle('+si+','+qi+','+oi+')'}">${icon}<span class="text-sm text-gray-800">${opt}</span></div>`;
+    });
+    if(sub) h+=`<div class="mt-3 p-3 rounded-xl text-xs leading-relaxed ${ans===q.correct?'bg-green-50 text-green-800':'bg-red-50 text-red-800'}"><span class="font-bold">${ans===q.correct?'✓ Correcto':'✗ Incorrecto — la respuesta era: "'+q.opts[q.correct]+'"'}</span><span class="block mt-1 opacity-80">💡 ${q.just}</span></div>`;
+    h+=`</div></div>`;
+  });
+  return h+'</div>';
+}
+
+function selectSingle(si,qi,oi){
+  if(state.submitted) return;
+  state.answers[si][qi]=oi;
+  updateProgress();
+  renderSection(state.current);
+}
+
+function renderMultiSelect(sec,si,col){
+  let h=`<div class="space-y-4"><div class="flex items-center gap-2 px-1"><span class="w-5 h-5 rounded bg-purple-100 flex items-center justify-center text-purple-700 text-xs flex-shrink-0">☑</span><p class="text-xs text-ios-second">Selecciona <strong>todas</strong> las opciones correctas. Solo obtienes el punto si marcas exactamente las correctas.</p></div>`;
+  sec.questions.forEach((q,qi)=>{
+    const sel=state.answers[si][qi]||[]; const sub=state.submitted;
+    const correct=new Set(q.correct);
+    const allOk = sel.length===q.correct.length && q.correct.every(c=>sel.includes(c));
+    h+=`<div class="card p-5"><div class="flex gap-3 mb-4"><span class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${col.badge}">${qi+1}</span><p class="text-gray-800 font-medium leading-snug text-sm">${q.text}</p></div><div class="space-y-2">`;
+    q.opts.forEach((opt,oi)=>{
+      const isSelected=sel.includes(oi);
+      const isCorrect=correct.has(oi);
+      let cls='opt p-3 flex items-start gap-3';
+      let boxCls='cb-box mt-0.5';
+      let boxInner='';
+      if(!sub){
+        if(isSelected){ cls+=' sel'; boxCls+=' checked'; boxInner='<svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'; }
+      } else {
+        if(isSelected&&isCorrect)  { cls+=' ok';     boxCls+=' ok-check';     boxInner='<svg width="10" height="8" viewBox="0 0 10 8"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'; }
+        if(isSelected&&!isCorrect) { cls+=' fail';   boxCls+=' fail-check';   boxInner='<span style="color:white;font-size:10px;font-weight:bold">✗</span>'; }
+        if(!isSelected&&isCorrect) { cls+=' missed'; boxCls+=' missed-check'; boxInner='<span style="color:white;font-size:10px;font-weight:bold">!</span>'; }
+      }
+      h+=`<div class="${cls}" onclick="${sub?'':'toggleMulti('+si+','+qi+','+oi+')'}" ><span class="${boxCls}">${boxInner}</span><span class="text-sm text-gray-800">${opt}</span></div>`;
+    });
+    if(sub){
+      h+=`<div class="mt-3 p-3 rounded-xl text-xs leading-relaxed ${allOk?'bg-green-50 text-green-800':'bg-red-50 text-red-800'}"><span class="font-bold">${allOk?'✓ Todas las correctas seleccionadas':'✗ Seleccion incorrecta o incompleta'}</span><span class="block mt-1 opacity-80">💡 ${q.just}</span></div>`;
+    } else {
+      h+=`<p class="text-xs text-ios-second mt-2 pl-1">Seleccionadas: ${sel.length} de ${q.correct.length} necesarias</p>`;
+    }
+    h+=`</div></div>`;
+  });
+  return h+'</div>';
+}
+
+function toggleMulti(si,qi,oi){
+  if(state.submitted) return;
+  const arr=state.answers[si][qi]||[];
+  const idx=arr.indexOf(oi);
+  if(idx>=0) arr.splice(idx,1); else arr.push(oi);
+  state.answers[si][qi]=arr;
+  updateProgress();
+  renderSection(state.current);
+}
+
+function renderTrueFalse(sec,si,col){
+  let h='<div class="space-y-4">';
+  sec.questions.forEach((q,qi)=>{
+    const ans=state.answers[si][qi]; const sub=state.submitted;
+    let tCls='tf flex-1', fCls='tf flex-1';
+    if(!sub){ if(ans===true) tCls+=' sel-true'; if(ans===false) fCls+=' sel-false'; }
+    else {
+      if(q.correct===true)  tCls+=' ok'; else tCls+=(ans===true?' fail':'');
+      if(q.correct===false) fCls+=' ok'; else fCls+=(ans===false?' fail':'');
+    }
+    h+=`<div class="card p-5"><div class="flex gap-3 mb-4"><span class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${col.badge}">${qi+1}</span><p class="text-gray-800 font-medium leading-snug text-sm">${q.text}</p></div><div class="flex gap-3"><div class="${tCls}" onclick="${sub?'':'selectTF('+si+','+qi+',true)'}">✓ Verdadero</div><div class="${fCls}" onclick="${sub?'':'selectTF('+si+','+qi+',false)'}">✗ Falso</div></div>`;
+    if(sub){ const ok=ans===q.correct;
+      h+=`<div class="mt-3 p-3 rounded-xl text-xs leading-relaxed ${ok?'bg-green-50 text-green-800':'bg-red-50 text-red-800'}"><span class="font-bold">${ok?'✓ Correcto':'✗ La respuesta es '+( q.correct?'Verdadero':'Falso')}</span><span class="block mt-1 opacity-80">💡 ${q.just}</span></div>`;
+    }
+    h+=`</div>`;
+  });
+  return h+'</div>';
+}
+
+function selectTF(si,qi,val){
+  if(state.submitted) return;
+  state.answers[si][qi]=val;
+  updateProgress();
+  renderSection(state.current);
+}
+
+function renderDragDrop(sec,si,col){
+  const used=state.answers[si].filter(a=>a!==null);
+  const hasActive = !!state.selectedChip;
+  let bank=`<div id="word-bank-sticky" class="card p-4 mb-4" style="position:sticky;top:140px;z-index:30;box-shadow:0 4px 20px rgba(0,0,0,.13);transition:box-shadow .2s ease"><div class="flex items-center justify-between mb-2 gap-2"><p class="text-xs font-semibold text-ios-second uppercase tracking-wide">Banco de palabras</p>${hasActive?`<span class="text-xs text-ios-blue font-semibold animate-pulse">Desplazate y toca el espacio en blanco</span>`:`<span class="text-xs text-ios-second">Toca una palabra para seleccionarla</span>`}</div><div class="flex flex-wrap gap-2">`;
+  sec.bankWords.forEach(w=>{
+    const isUsed   = used.includes(w);
+    const isActive = state.selectedChip===w;
+    let cls='chip';
+    if(isUsed)   cls+=' used';
+    if(isActive) cls+=' active';
+    bank+=`<span class="${cls}" onclick="chipClick('${w}')">${w}</span>`;
+  });
+  bank+=`</div></div>`;
+  let qs='<div class="space-y-4">';
+  sec.questions.forEach((q,qi)=>{
+    const placed=state.answers[si][qi]; const sub=state.submitted;
+    let bCls='blank', bTxt=placed||'toca aqui';
+    if(placed) bCls+=' ready';
+    if(sub&&placed){ bCls=placed===q.correct?'blank ok':'blank fail'; }
+    qs+=`<div class="card p-5"><div class="flex gap-3 mb-3"><span class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${col.badge}">${qi+1}</span><p class="text-xs font-semibold text-ios-second uppercase tracking-wide mt-1.5">Completa el enunciado</p></div><p class="text-gray-800 text-sm leading-relaxed">${q.before}<span class="${bCls}" id="blank-${si}-${qi}" onclick="blankClick(${si},${qi})">${bTxt}</span>${q.after}</p>`;
+    if(sub&&placed){ const ok=placed===q.correct;
+      qs+=`<div class="mt-3 p-3 rounded-xl text-xs leading-relaxed ${ok?'bg-green-50 text-green-800':'bg-red-50 text-red-800'}"><span class="font-bold">${ok?'✓ Correcto':'✗ La palabra correcta es: '+q.correct}</span><span class="block mt-1 opacity-80">💡 ${q.just}</span></div>`;
+    }
+    qs+=`</div>`;
+  });
+  return bank+qs+'</div>';
+}
+
+function chipClick(w){
+  if(state.submitted) return;
+  const used=state.answers[state.current].filter(a=>a!==null);
+  if(used.includes(w)&&state.selectedChip!==w) return;
+  state.selectedChip=state.selectedChip===w?null:w;
+  renderSection(state.current);
+}
+
+function blankClick(si,qi){
+  if(state.submitted||!state.selectedChip) return;
+  state.answers[si][qi]=state.selectedChip;
+  const blank=document.getElementById(`blank-${si}-${qi}`);
+  if(blank){
+    blank.textContent=state.selectedChip;
+    blank.classList.add('ready');
+  }
+  state.selectedChip=null;
+  updateProgress();
+  renderSection(state.current);
+}
+
+function initDragDrop(idx){}
+
+function goSection(idx){ state.current=idx; render(); }
+function prevSection(){ if(state.current>0){ state.current--; render(); } }
+function nextSection(){ if(state.current<ACTIVE_SECTIONS.length-1){ state.current++; render(); } }
+
+function confirmSubmit(auto=false){
+  if(!auto) if(!confirm('¿Deseas entregar tu diagnostico? No podras volver atras.')) return;
+  clearInterval(state.timerInterval);
+  state.submitted=true;
+
+  const correct = ACTIVE_SECTIONS.reduce((sum, sec, si) => {
+    return sum + sec.questions.filter((q, qi) => {
+      const ans = state.answers[si][qi];
+      if (sec.type === 'multiselect') {
+        const ansSet = new Set(ans);
+        const corrSet = new Set(q.correct);
+        return ansSet.size === corrSet.size && [...corrSet].every(c => ansSet.has(c));
+      } else if (sec.type === 'truefalse' || sec.type === 'multiple' || sec.type === 'dragdrop') {
+        return ans === q.correct;
+      }
+      return false;
+    }).length;
+  }, 0);
+
+  const total = ACTIVE_SECTIONS.reduce((sum, s) => sum + s.questions.length, 0);
+  const pct = Math.round((correct / total) * 100);
+  const grade = (correct / total * 5).toFixed(1);
+
+  const ringEl = document.getElementById('score-ring');
+  if(pct>=80){ ringEl.style.borderColor='#34C759'; ringEl.style.color='#1A7A34'; }
+  else if(pct>=60){ ringEl.style.borderColor='#FF9500'; ringEl.style.color='#C67000'; }
+  else { ringEl.style.borderColor='#FF3B30'; ringEl.style.color='#C0392B'; }
+
+  document.getElementById('score-num').textContent = correct;
+  document.getElementById('score-label').textContent = pct + '% — ' + (pct>=80?'Excelente':pct>=60?'Bueno':pct>=40?'Regular':'Necesita refuerzo');
+  document.getElementById('score-sub').textContent = `${correct} de ${total} respuestas correctas · Nota: ${grade}/5`;
+  document.getElementById('res-nombre').textContent = state.student.nombre;
+  document.getElementById('res-codigo').textContent = state.student.codigo;
+  document.getElementById('res-grade').textContent = grade + '/5';
+
+  let breakdown = '';
+  ACTIVE_SECTIONS.forEach((sec, si) => {
+    const sectionCorrect = sec.questions.filter((q, qi) => {
+      const ans = state.answers[si][qi];
+      if (sec.type === 'multiselect') {
+        const ansSet = new Set(ans);
+        const corrSet = new Set(q.correct);
+        return ansSet.size === corrSet.size && [...corrSet].every(c => ansSet.has(c));
+      } else if (sec.type === 'truefalse' || sec.type === 'multiple' || sec.type === 'dragdrop') {
+        return ans === q.correct;
+      }
+    }).length;
+    const pctSec = Math.round((sectionCorrect / sec.questions.length) * 100);
+    breakdown += `<div class="p-3 rounded-lg bg-gray-50 flex justify-between items-center"><span><strong>${sec.icon} ${sec.title}</strong><br><span class="text-xs text-ios-second">${sectionCorrect}/${sec.questions.length} correctas</span></span><span class="text-lg font-bold ${pctSec>=75?'text-green-600':pctSec>=50?'text-orange-600':'text-red-600'}">${pctSec}%</span></div>`;
+  });
+  document.getElementById('breakdown').innerHTML = breakdown;
+
+  const insights = generateInsights(ACTIVE_SECTIONS, state.answers);
+  let insightsHtml = '';
+  insights.forEach((insight) => {
+    insightsHtml += `<div class="insight-card ${insight.level}"><div class="ic-title">${insight.topic}</div><div class="ic-text">${insight.recommendation}</div></div>`;
+  });
+  document.getElementById('insights-container').innerHTML = insightsHtml || '<p class="text-ios-second text-xs">Analisis en progreso...</p>';
+
+  document.getElementById('app-shell').style.display = 'none';
+  document.getElementById('results-overlay').style.display = '';
+  window.scrollTo({top:0});
+}
+
+function generateInsights(sections, answers) {
+  const insights = [];
+  const scoreBySection = sections.map((sec, si) => {
+    const correct = sec.questions.filter((q, qi) => {
+      const ans = answers[si][qi];
+      if (sec.type === 'multiselect') {
+        const ansSet = new Set(ans);
+        const corrSet = new Set(q.correct);
+        return ansSet.size === corrSet.size && [...corrSet].every(c => ansSet.has(c));
+      } else {
+        return ans === q.correct;
+      }
+    }).length;
+    return { section: sec.title, icon: sec.icon, score: (correct / sec.questions.length) * 100 };
+  });
+
+  scoreBySection.sort((a, b) => a.score - b.score);
+  scoreBySection.slice(0, 2).forEach(item => {
+    insights.push({
+      level: 'high',
+      topic: item.icon + ' ' + item.section,
+      recommendation: 'Requiere atencion prioritaria. Se trabajara con ejercicios practicos del caso Santa Cruz y recursos teoricos especificos.'
+    });
+  });
+  scoreBySection.slice(2, 4).forEach(item => {
+    insights.push({
+      level: 'medium',
+      topic: item.icon + ' ' + item.section,
+      recommendation: 'Area de mejora. Se recomienda profundizar con lecturas y aplicacion al caso integrador.'
+    });
+  });
+  scoreBySection.slice(4).forEach(item => {
+    insights.push({
+      level: 'low',
+      topic: item.icon + ' ' + item.section,
+      recommendation: 'Buen dominio. Podras liderar discusiones y apoyar a companeros en este tema.'
+    });
+  });
+
+  return insights;
+}
+
+function downloadPDF() {
+  const correctBySection = ACTIVE_SECTIONS.map((sec, si) => {
+    const correct = sec.questions.filter((q, qi) => {
+      const ans = state.answers[si][qi];
+      if (sec.type === 'multiselect') {
+        const ansSet = new Set(ans);
+        const corrSet = new Set(q.correct);
+        return ansSet.size === corrSet.size && [...corrSet].every(c => ansSet.has(c));
+      } else {
+        return ans === q.correct;
+      }
+    }).length;
+    return Math.round((correct / sec.questions.length) * 100);
+  });
+
+  const scoreNum = parseInt(document.getElementById('score-num').textContent);
+  const scoreLabel = document.getElementById('score-label').textContent;
+  const insightsData = generateInsights(ACTIVE_SECTIONS, state.answers);
+
+  let html = '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Retroalimentacion ISW II</title>';
+  html += '<style>body{font-family:Arial,sans-serif;padding:30px;background:#f5f5f5;color:#333}';
+  html += '.container{max-width:900px;margin:0 auto;background:#fff;border-radius:12px;padding:30px;box-shadow:0 2px 10px rgba(0,0,0,.1)}';
+  html += '.header{text-align:center;margin-bottom:30px;border-bottom:2px solid #007AFF;padding-bottom:20px}';
+  html += '.header h1{margin:0;color:#333;font-size:26px}.header p{margin:5px 0;color:#666;font-size:13px}';
+  html += '.context-box{background:#EBF5FF;border:1px solid #B8D9FF;border-radius:8px;padding:12px 16px;margin:16px 0;font-size:12px;color:#003D7A}';
+  html += '.context-box strong{display:block;margin-bottom:4px;font-size:13px}';
+  html += '.info-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin:20px 0}';
+  html += '.info-box{padding:12px;background:#f9f9fb;border-radius:8px}';
+  html += '.info-box strong{color:#007AFF;display:block;font-size:11px;margin-bottom:4px;text-transform:uppercase;letter-spacing:.05em}';
+  html += '.score-section{text-align:center;margin:24px 0;padding:20px;background:linear-gradient(135deg,#007AFF,#005ACC);border-radius:12px;color:#fff}';
+  html += '.score-number{font-size:48px;font-weight:bold;margin:8px 0}.score-label{font-size:15px;font-weight:600}';
+  html += '.chart-section{margin:28px 0}.chart-title{font-weight:700;color:#333;margin-bottom:12px;font-size:15px;border-bottom:1px solid #eee;padding-bottom:6px}';
+  html += '.chart-bars{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}';
+  html += '.bar-item{display:flex;flex-direction:column;align-items:center}';
+  html += '.bar{width:100%;height:120px;background:#E5E5EA;border-radius:8px 8px 0 0;position:relative}';
+  html += '.bar-fill{background:linear-gradient(180deg,#007AFF,#004D99);width:100%;border-radius:8px 8px 0 0;position:absolute;bottom:0;left:0}';
+  html += '.bar-pct{position:absolute;bottom:6px;width:100%;text-align:center;color:#1a1a1a;font-weight:700;font-size:12px;z-index:2}';
+  html += '.bar-label{font-size:18px;margin-top:6px;text-align:center}';
+  html += '.bar-name{font-size:9px;color:#555;text-align:center;margin-top:2px;line-height:1.2}';
+  html += '.insights-section{margin:28px 0}.insights-title{font-weight:700;color:#333;margin-bottom:12px;font-size:15px;border-bottom:1px solid #eee;padding-bottom:6px}';
+  html += '.insights-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}';
+  html += '.insight{padding:12px;border-left:4px solid;background:#f9f9fb;border-radius:6px}';
+  html += '.insight.high{border-left-color:#FF3B30;background:#FFF0EE}';
+  html += '.insight.medium{border-left-color:#FF9500;background:#FFF5E6}';
+  html += '.insight.low{border-left-color:#34C759;background:#E8F8EE}';
+  html += '.insight-title{font-weight:700;font-size:13px;margin-bottom:5px}';
+  html += '.insight.high .insight-title{color:#C0392B}.insight.medium .insight-title{color:#C67000}.insight.low .insight-title{color:#1A7A34}';
+  html += '.insight-text{font-size:11px;line-height:1.4}';
+  html += '.insight.high .insight-text{color:#6D2826}.insight.medium .insight-text{color:#6B3F00}.insight.low .insight-text{color:#0D5722}';
+  html += '.footer{text-align:center;margin-top:28px;padding-top:16px;border-top:1px solid #E5E5EA;font-size:11px;color:#666}';
+  html += '</style></head><body><div class="container">';
+  html += '<div class="header"><h1>Retroalimentacion — Diagnostico ISW II</h1>';
+  html += '<p>Ingenieria de Software II &nbsp;·&nbsp; 9no Semestre &nbsp;·&nbsp; UPDS 2026</p></div>';
+  html += '<div class="context-box"><strong>🏢 Caso Integrador: Comercializadora Santa Cruz S.R.L.</strong>';
+  html += 'Sistema web de gestion comercial con problemas de calidad, planificacion y configuracion de software.</div>';
+  html += '<div class="info-grid">';
+  html += '<div class="info-box"><strong>Estudiante</strong>' + state.student.nombre + '</div>';
+  html += '<div class="info-box"><strong>Codigo</strong>' + state.student.codigo + '</div>';
+  html += '<div class="info-box"><strong>Fecha</strong>' + new Date().toLocaleString('es-BO',{dateStyle:'long'}) + '</div>';
+  html += '<div class="info-box"><strong>Hora</strong>' + new Date().toLocaleString('es-BO',{timeStyle:'short'}) + '</div></div>';
+  html += '<div class="score-section"><div class="score-label">Resultado Final</div>';
+  html += '<div class="score-number">' + scoreNum + '<span style="font-size:22px;font-weight:400">/30</span></div>';
+  html += '<div class="score-label" style="font-size:13px;margin-top:6px;opacity:.9">' + scoreLabel + '</div></div>';
+  html += '<div class="chart-section"><div class="chart-title">Desempeno por Seccion</div><div class="chart-bars">';
+  correctBySection.forEach((pct, i) => {
+    const shortName = ACTIVE_SECTIONS[i].title.split(' ').slice(0,2).join(' ');
+    html += '<div class="bar-item"><div class="bar"><div class="bar-fill" style="height:' + pct + '%"></div><span class="bar-pct">' + pct + '%</span></div>';
+    html += '<div class="bar-label">' + ACTIVE_SECTIONS[i].icon + '</div>';
+    html += '<div class="bar-name">' + shortName + '</div></div>';
+  });
+  html += '</div></div>';
+  html += '<div class="insights-section"><div class="insights-title">Analisis de Tendencias — Enfoque Personalizado ISW II</div><div class="insights-grid">';
+  insightsData.forEach(insight => {
+    html += '<div class="insight ' + insight.level + '"><div class="insight-title">' + insight.topic + '</div><div class="insight-text">' + insight.recommendation + '</div></div>';
+  });
+  html += '</div></div>';
+  html += '<div class="footer"><p>Documento generado automaticamente · Diagnostico de Ingenieria de Software II</p>';
+  html += '<p>M.Sc. Jimmy Nataniel Requena Llorentty &nbsp;·&nbsp; UPDS 2026</p></div>';
+  html += '</div><script>setTimeout(function(){window.print();},500);<\/script></body></html>';
+
+  const blob = new Blob([html], {type:'text/html;charset=utf-8'});
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'Retroalimentacion-ISW2-' + state.student.codigo + '.html';
+  link.click();
+}
+</script>
+
+</body>
+</html>
