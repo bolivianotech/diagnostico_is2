@@ -139,7 +139,7 @@ input[type=text]:focus,input[type=email]:focus,input[type=number]:focus{border-c
         </div>
         <div>
           <label class="text-xs font-semibold text-ios-second uppercase tracking-wide block mb-1">Correo institucional *</label>
-          <input id="inp-email" type="email" placeholder="codigo@upds.edu.bo"
+          <input id="inp-email" type="text" placeholder="codigo@upds.edu.bo"
             class="w-full border-2 border-ios-sep rounded-xl px-4 py-3 text-sm text-gray-800"
             oninput="checkIntake()" onchange="checkIntake()"/>
         </div>
@@ -444,7 +444,10 @@ function toggleConsent(checked) {
 }
 
 function initializeIntakeScreen() {
-  document.getElementById('inp-fecha').value = formatDateTimeLocal(new Date());
+  const fechaEl = document.getElementById('inp-fecha');
+  fechaEl.value = formatDateTimeLocal(new Date());
+  // Force a re-read after DOM settles
+  setTimeout(checkIntake, 50);
   checkIntake();
 }
 
@@ -555,6 +558,22 @@ function renderSection(idx){
   if(sec.type==='dragdrop') initDragDrop(idx);
 }
 
+function renderSectionInPlace(idx){
+  const sec=ACTIVE_SECTIONS[idx];
+  const col=CLRS[sec.color];
+  const main=document.getElementById('main-content');
+  const scrollY = window.scrollY;
+  let h=`<div class="section-in"><div class="card p-5 mb-5"><div class="flex items-start gap-3"><span class="text-3xl">${sec.icon}</span><div><div class="flex items-center gap-2 mb-1 flex-wrap"><h2 class="text-xl font-bold text-gray-900">${sec.title}</h2><span class="text-xs px-2 py-0.5 rounded-full font-semibold ${col.badge}">${sec.type==='multiple'?'Opcion multiple (1 correcta)':sec.type==='multiselect'?'Seleccion multiple (2+ correctas)':sec.type==='truefalse'?'Verdadero / Falso':'Completar parrafos'}</span></div><p class="text-xs text-ios-second">${sec.desc}</p></div></div></div>`;
+  if(sec.type==='multiple') h+=renderMultiple(sec,idx,col);
+  else if(sec.type==='multiselect') h+=renderMultiSelect(sec,idx,col);
+  else if(sec.type==='truefalse') h+=renderTrueFalse(sec,idx,col);
+  else h+=renderDragDrop(sec,idx,col);
+  h+=`</div>`;
+  main.innerHTML=h;
+  window.scrollTo({top:scrollY});
+  if(sec.type==='dragdrop') initDragDrop(idx);
+}
+
 function renderMultiple(sec,si,col){
   let h='<div class="space-y-4">';
   sec.questions.forEach((q,qi)=>{
@@ -580,7 +599,7 @@ function selectSingle(si,qi,oi){
   if(state.submitted) return;
   state.answers[si][qi]=oi;
   updateProgress();
-  renderSection(state.current);
+  renderSectionInPlace(state.current);
 }
 
 function renderMultiSelect(sec,si,col){
@@ -622,7 +641,7 @@ function toggleMulti(si,qi,oi){
   if(idx>=0) arr.splice(idx,1); else arr.push(oi);
   state.answers[si][qi]=arr;
   updateProgress();
-  renderSection(state.current);
+  renderSectionInPlace(state.current);
 }
 
 function renderTrueFalse(sec,si,col){
@@ -648,7 +667,7 @@ function selectTF(si,qi,val){
   if(state.submitted) return;
   state.answers[si][qi]=val;
   updateProgress();
-  renderSection(state.current);
+  renderSectionInPlace(state.current);
 }
 
 function renderDragDrop(sec,si,col){
@@ -684,7 +703,7 @@ function chipClick(w){
   const used=state.answers[state.current].filter(a=>a!==null);
   if(used.includes(w)&&state.selectedChip!==w) return;
   state.selectedChip=state.selectedChip===w?null:w;
-  renderSection(state.current);
+  renderSectionInPlace(state.current);
 }
 
 function blankClick(si,qi){
@@ -693,11 +712,12 @@ function blankClick(si,qi){
   const blank=document.getElementById(`blank-${si}-${qi}`);
   if(blank){
     blank.textContent=state.selectedChip;
-    blank.classList.add('ready');
+    blank.classList.remove('blank');
+    blank.className='blank ready';
   }
   state.selectedChip=null;
   updateProgress();
-  renderSection(state.current);
+  renderSectionInPlace(state.current);
 }
 
 function initDragDrop(idx){}
